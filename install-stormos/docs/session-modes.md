@@ -79,6 +79,10 @@ Keep `lightdm` installed so you can switch back with
 - **From a TTY:** `startx /usr/bin/startxfce4 -- -nolisten tcp`.
 - **By config:** set `user-session=xfce` and `autologin-session=xfce` in
   `/etc/lightdm/lightdm.conf`.
+- **Automatic:** if the shell exits non-zero (no Electron and no supported
+  browser, or a crash before the first window), `storm-session` execs
+  `startxfce4` instead of leaving a black screen. A deliberate logout exits
+  cleanly and does not trigger this.
 
 ## 4. Session processes
 
