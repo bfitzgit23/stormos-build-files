@@ -97,31 +97,51 @@ apply_backdrops() {
     SEEN=0
     XF_OK=0
 
-    xfconf-query -c "$CHANNEL" -l >/dev/null 2>&1 || return 0
+    list=$(xfconf-query -c "$CHANNEL" -l 2>/dev/null) || return 0
     XF_OK=1
 
     count=$(workspace_count)
-    screens=$(xfconf-query -c "$CHANNEL" -l 2>/dev/null \
+    screens=$(printf '%s\n' "$list" \
         | sed -n 's#^/backdrop/\(screen[0-9][0-9]*\)/.*#\1#p' | sort -u)
     [ -n "$screens" ] || screens=screen0
+
+    # The monitor identifiers already in the channel. xfdesktop can use a
+    # different spelling than xrandr (for example eDP instead of eDP-1).
+    known_monitors=$(printf '%s\n' "$list" \
+        | sed -n 's#^/backdrop/screen[0-9][0-9]*/\(monitor[^/]*\)/.*#\1#p' | sort -u)
 
     # First cover every connected monitor, using the connector name from
     # xrandr that xfdesktop uses for its backdrop properties.
     prefixes=""
     for monitor in $(connected_monitors); do
         SEEN=$((SEEN + 1))
+        names="monitor$monitor"
+        base=${monitor%-*}
+        if [ "$base" != "$monitor" ]; then
+            case "$monitor" in
+                *-[0-9]*)
+                    for known in $known_monitors; do
+                        if [ "$known" = "monitor$base" ]; then
+                            names="$names monitor$base"
+                        fi
+                    done
+                    ;;
+            esac
+        fi
         for screen in $screens; do
-            ws=0
-            while [ "$ws" -lt "$count" ]; do
-                prefixes="$prefixes /backdrop/$screen/monitor$monitor/workspace$ws"
-                ws=$((ws + 1))
+            for name in $names; do
+                ws=0
+                while [ "$ws" -lt "$count" ]; do
+                    prefixes="$prefixes /backdrop/$screen/$name/workspace$ws"
+                    ws=$((ws + 1))
+                done
             done
         done
     done
 
     # Then add the entries that are already in the channel (for example a
     # monitor that xfdesktop knows under another connector spelling).
-    for prop in $(xfconf-query -c "$CHANNEL" -l 2>/dev/null | grep '/last-image$'); do
+    for prop in $(printf '%s\n' "$list" | grep '/last-image$'); do
         prefixes="$prefixes ${prop%/last-image}"
     done
 
@@ -143,7 +163,7 @@ apply_backdrops() {
 # every monitor is published. Stop once nothing changes for two passes.
 pass=0
 stable=0
-while [ "$pass" -lt 15 ]; do
+while [ "$pass" -lt 20 ]; do
     apply_backdrops
     pass=$((pass + 1))
 
@@ -158,7 +178,7 @@ while [ "$pass" -lt 15 ]; do
         stable=$((stable + 1))
     fi
 
-    if [ "$pass" -ge 4 ] && [ "$stable" -ge 2 ]; then
+    if [ "$pass" -ge 8 ] && [ "$stable" -ge 2 ]; then
         break
     fi
     sleep 1
