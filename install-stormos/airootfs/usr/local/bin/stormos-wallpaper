@@ -1,65 +1,187 @@
 #!/bin/sh
-# StormOS: keep the StormOS wallpaper on every monitor.
+# StormOS: keep the StormOS wallpaper on the XFCE desktop.
 #
-# xfdesktop stores one backdrop per monitor, keyed by the monitor name it gets
-# from the driver, e.g.
-#   /backdrop/screen0/monitoreDP-1/workspace0/last-image
-# A monitor whose name is not in the seeded config is created with the stock
-# Xfce image, or with no image at all, so the desktop comes up with the wrong
-# wallpaper instead of ours.  This script runs from /etc/xdg/autostart, watches
-# the properties xfdesktop publishes, and replaces only values that are still
-# unset or still the stock Xfce default, so a wallpaper the user picked is kept.
-# xfdesktop publishes those properties while it starts up and again when the
-# driver settles on a monitor, so the watch runs for a while instead of once.
+# xfdesktop 4.20 stores one backdrop per monitor under the monitor connector
+# name it gets from XRandR, for example
+#   /backdrop/screen0/monitorVirtual-1/workspace0/last-image
+# A monitor that has no entry in the seeded config draws no image, and an entry
+# left by an older image can still point at the stock Xfce wallpaper or have
+# image-style 0 (no image).  This script runs from /etc/xdg/autostart, creates
+# the backdrop for every connected monitor and repairs empty or stock entries.
+# A wallpaper the user picked is kept.
 
 WALLPAPER=/usr/share/backgrounds/stormos-wallpaper.png
 [ -f "$WALLPAPER" ] || WALLPAPER=/usr/share/backgrounds/stormos-wallpaper.svg
-STOCK_DIR=/usr/share/backgrounds/xfce/
-
 [ -f "$WALLPAPER" ] || exit 0
 command -v xfconf-query >/dev/null 2>&1 || exit 0
 
-list_images() {
-    xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'
+CHANNEL=xfce4-desktop
+STOCK_DIR=/usr/share/backgrounds/xfce/
+HAVE_XRANDR=0
+command -v xrandr >/dev/null 2>&1 && HAVE_XRANDR=1
+
+# Print the current value of a property. Returns 1 when it does not exist.
+get_value() {
+    xfconf-query -c "$CHANNEL" -p "$1" 2>/dev/null
 }
 
-# Prints 1 when the backdrop had to be changed, 0 when it was left alone.
-fix_backdrop() {
+# Point a last-image property at the StormOS wallpaper when it is missing,
+# empty or still the stock Xfce image. Prints 1 when it changed the property.
+fix_last_image() {
     prop=$1
-    current=$(xfconf-query -c xfce4-desktop -p "$prop" 2>/dev/null)
-    case "$current" in
-        '' | "$STOCK_DIR"*) ;;
-        *) echo 0; return ;;
-    esac
-
-    if ! xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null; then
+    if current=$(get_value "$prop"); then
+        case "$current" in
+            '' | "$STOCK_DIR"*)
+                if xfconf-query -c "$CHANNEL" -p "$prop" -s "$WALLPAPER" >/dev/null 2>&1; then
+                    echo 1
+                else
+                    echo 0
+                fi
+                ;;
+            *)
+                echo 0
+                ;;
+        esac
+    elif xfconf-query -c "$CHANNEL" -p "$prop" -n -t string -s "$WALLPAPER" >/dev/null 2>&1; then
+        echo 1
+    else
         echo 0
-        return
+    fi
+}
+
+# image-style 0 means "no image", so an otherwise correct last-image can still
+# leave the desktop blank. Create the style or switch it to zoomed (5).
+fix_image_style() {
+    prop=$1
+    if style=$(get_value "$prop"); then
+        case "$style" in
+            '' | 0)
+                if xfconf-query -c "$CHANNEL" -p "$prop" -s 5 >/dev/null 2>&1; then
+                    echo 1
+                else
+                    echo 0
+                fi
+                ;;
+            *)
+                echo 0
+                ;;
+        esac
+    elif xfconf-query -c "$CHANNEL" -p "$prop" -n -t int -s 5 >/dev/null 2>&1; then
+        echo 1
+    else
+        echo 0
+    fi
+}
+
+connected_monitors() {
+    [ "$HAVE_XRANDR" -eq 1 ] || return 0
+    xrandr --query 2>/dev/null | awk '/ connected/ { print $1 }'
+}
+
+workspace_count() {
+    count=$(xfconf-query -c xfwm4 -p /general/workspace_count 2>/dev/null)
+    case "$count" in
+        '' | *[!0-9]*) count=4 ;;
+    esac
+    [ "$count" -ge 1 ] 2>/dev/null || count=4
+    echo "$count"
+}
+
+CHANGED=0
+SEEN=0
+XF_OK=0
+DONE=""
+
+apply_backdrops() {
+    CHANGED=0
+    SEEN=0
+    XF_OK=0
+
+    list=$(xfconf-query -c "$CHANNEL" -l 2>/dev/null) || return 0
+    XF_OK=1
+
+    count=$(workspace_count)
+    screens=$(printf '%s\n' "$list" \
+        | sed -n 's#^/backdrop/\(screen[0-9][0-9]*\)/.*#\1#p' | sort -u)
+    [ -n "$screens" ] || screens=screen0
+
+    # The monitor identifiers already in the channel. xfdesktop can use a
+    # different spelling than xrandr (for example eDP instead of eDP-1).
+    known_monitors=$(printf '%s\n' "$list" \
+        | sed -n 's#^/backdrop/screen[0-9][0-9]*/\(monitor[^/]*\)/.*#\1#p' | sort -u)
+
+    # First cover every connected monitor, using the connector name from
+    # xrandr that xfdesktop uses for its backdrop properties.
+    prefixes=""
+    for monitor in $(connected_monitors); do
+        SEEN=$((SEEN + 1))
+        names="monitor$monitor"
+        base=${monitor%-*}
+        if [ "$base" != "$monitor" ]; then
+            case "$monitor" in
+                *-[0-9]*)
+                    for known in $known_monitors; do
+                        if [ "$known" = "monitor$base" ]; then
+                            names="$names monitor$base"
+                        fi
+                    done
+                    ;;
+            esac
+        fi
+        for screen in $screens; do
+            for name in $names; do
+                ws=0
+                while [ "$ws" -lt "$count" ]; do
+                    prefixes="$prefixes /backdrop/$screen/$name/workspace$ws"
+                    ws=$((ws + 1))
+                done
+            done
+        done
+    done
+
+    # Then add the entries that are already in the channel (for example a
+    # monitor that xfdesktop knows under another connector spelling).
+    for prop in $(printf '%s\n' "$list" | grep '/last-image$'); do
+        prefixes="$prefixes ${prop%/last-image}"
+    done
+
+    for base in $(printf '%s\n' $prefixes | sort -u); do
+        case " $DONE " in
+            *" $base "*) continue ;;
+        esac
+        n=$(fix_last_image "$base/last-image")
+        CHANGED=$((CHANGED + n))
+        m=$(fix_image_style "$base/image-style")
+        CHANGED=$((CHANGED + m))
+        if [ "$n" -eq 0 ] && [ "$m" -eq 0 ]; then
+            DONE="$DONE $base"
+        fi
+    done
+}
+
+# Run a few passes: xfdesktop and the video driver can need a moment before
+# every monitor is published. Stop once nothing changes for two passes.
+pass=0
+stable=0
+while [ "$pass" -lt 20 ]; do
+    apply_backdrops
+    pass=$((pass + 1))
+
+    if [ "$XF_OK" -eq 0 ]; then
+        stable=0
+    elif [ "$CHANGED" -gt 0 ]; then
+        stable=0
+        xfdesktop --reload >/dev/null 2>&1 || true
+    elif [ "$HAVE_XRANDR" -eq 1 ] && [ "$SEEN" -eq 0 ]; then
+        stable=0
+    else
+        stable=$((stable + 1))
     fi
 
-    # A monitor xfdesktop has just created can carry "no image" as its style,
-    # which hides the image set above; make it zoom to fill the screen.
-    base=${prop%/last-image}
-    style=$(xfconf-query -c xfce4-desktop -p "$base/image-style" 2>/dev/null)
-    case "$style" in
-        '') xfconf-query -c xfce4-desktop -p "$base/image-style" -n -t int -s 5 2>/dev/null ;;
-        0)  xfconf-query -c xfce4-desktop -p "$base/image-style" -s 5 2>/dev/null ;;
-    esac
-
-    echo 1
-}
-
-i=0
-while [ "$i" -lt 20 ]; do
-    changed=0
-    for prop in $(list_images); do
-        changed=$((changed + $(fix_backdrop "$prop")))
-    done
-    if [ "$changed" -gt 0 ]; then
-        xfdesktop --reload >/dev/null 2>&1
+    if [ "$pass" -ge 8 ] && [ "$stable" -ge 2 ]; then
+        break
     fi
     sleep 1
-    i=$((i + 1))
 done
 
 exit 0
