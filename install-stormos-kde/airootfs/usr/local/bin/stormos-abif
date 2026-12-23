@@ -48,9 +48,6 @@ TRANS_SRC="/usr/local/share/stormos-abif"							# Dir where translation files ar
 # Create a temporary file to store menu selections
 ANSWER="/tmp/.abif"
 
-# StormOS dialog theme (glass palette shared with the Welcome app)
-[ -f /etc/stormos/dialogrc ] && export DIALOGRC=/etc/stormos/dialogrc
-
 # Installation
 BOOTLOADER="n/a"      								# Which bootloader has been installed?
 KEYMAP="us"          								# Virtual console keymap. Default is "us"

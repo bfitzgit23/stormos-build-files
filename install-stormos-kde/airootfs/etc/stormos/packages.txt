@@ -148,12 +148,12 @@ blueman
 networkmanager
 network-manager-applet
 #pamac
-plasma-meta
-konsole
-dolphin
+xfce4
+xfce4-goodies
 firefox
 wmctrl
 calamares-app
+calamares-config-xfce
 pyqt5
 qt5ct
 spice-vdagent
@@ -242,7 +242,6 @@ ffmpeg
 yay
 #pamac-all
 eco_repo/eco-term2
-eco_repo/eco-nexus
+eco_repoeco-nexus
 eco_repo/eco-fm2
 eco_repo/eco-player
-yad

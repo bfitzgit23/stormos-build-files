@@ -11,64 +11,59 @@ from PyQt5.QtCore import QSize, Qt
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("StormOS Utilities v7.0")
+        self.setWindowTitle("StormOS Utilities v6.1")
         self.setGeometry(100, 100, 700, 500)
         
         # Apply Fusion style
         self.setStyle(QStyleFactory.create('Fusion'))
         
         # Apply dark mode with Fusion styling
-        # StormOS "glass" palette — matches the Welcome app's card/tile look.
         self.setStyleSheet("""
             QMainWindow, QWidget {
-                background-color: #0a192f;
-                color: #e6f1ff;
+                background-color: #2D2D30;
+                color: #E0E0E0;
                 font-size: 11px;
             }
             QTabWidget::pane {
-                border: 1px solid rgba(100, 255, 218, 0.2);
-                background-color: #020c1b;
-                border-radius: 12px;
+                border: 1px solid #3F3F46;
+                background-color: #252526;
             }
             QTabBar::tab {
-                background: transparent;
-                color: #8892b0;
-                padding: 10px 18px;
-                border: none;
-                border-bottom: 2px solid transparent;
+                background-color: #3F3F46;
+                color: #E0E0E0;
+                padding: 4px 12px;
+                border: 1px solid #555555;
+                border-bottom: none;
                 margin-right: 1px;
                 min-width: 80px;
-                font-weight: 600;
             }
             QTabBar::tab:selected {
-                background: rgba(100, 255, 218, 0.1);
-                color: #64ffda;
-                border-bottom: 2px solid #64ffda;
+                background-color: #007ACC;
+                border-color: #007ACC;
             }
             QPushButton {
-                background-color: rgba(100, 255, 218, 0.08);
-                border: 1px solid rgba(100, 255, 218, 0.2);
-                color: #e6f1ff;
-                padding: 8px 12px;
-                border-radius: 10px;
+                background-color: #3F3F46;
+                border: 1px solid #555555;
+                color: #E0E0E0;
+                padding: 4px 8px;
+                border-radius: 3px;
                 text-align: left;
                 min-height: 24px;
             }
             QPushButton:hover {
-                background-color: rgba(100, 255, 218, 0.15);
-                border-color: #64ffda;
+                background-color: #505050;
+                border-color: #007ACC;
             }
             QPushButton:pressed {
-                background-color: #64ffda;
-                color: #020c1b;
+                background-color: #007ACC;
             }
             QGridLayout {
                 spacing: 5px;
             }
             QToolTip {
-                background-color: #0a192f;
-                color: #e6f1ff;
-                border: 1px solid rgba(100, 255, 218, 0.3);
+                background-color: #3F3F46;
+                color: #E0E0E0;
+                border: 1px solid #555555;
             }
         """)
         
@@ -106,9 +101,7 @@ class MainWindow(QMainWindow):
         return button
     
     def run_command(self, command):
-        if command.startswith('https://'):
-            command = f"xdg-open {command}"
-        if command.startswith('xdg-open'):
+        if command.startswith('xdg-open') or command.startswith('https://'):
             subprocess.Popen(command, shell=True)
         else:
             if not command.startswith('konsole') and not command.startswith('/'):
@@ -218,8 +211,9 @@ class MainWindow(QMainWindow):
             ("Discord", "sudo pacman -S discord --noconfirm", "internet-chat"),
             ("Join Us", "xdg-open https://discord.gg/stormos", "internet-web-browser"),
             ("Distrowatch", "xdg-open https://distrowatch.com/stormos", "internet-web-browser"),
-            ("Patreon", "xdg-open https://patreon.com/benfitzpatrick", "internet-web-browser"),
-            ("StormOS Site", "xdg-open https://stormos.org", "internet-web-browser"),
+            ("Gofundme", "xdg-open https://gofund.me/stormos", "internet-web-browser"),
+            ("Patreon", "xdg-open https://patreon.com/stormos", "internet-web-browser"),
+            ("StormOS Site", "https://stormos.org", "internet-web-browser"),
             ("ReadMe", '/usr/local/bin/data/about', "text-x-generic")
         ]
         
@@ -251,19 +245,19 @@ if __name__ == "__main__":
     
     # Set dark palette for Fusion style
     palette = QPalette()
-    palette.setColor(QPalette.Window, QColor(10, 25, 47))
-    palette.setColor(QPalette.WindowText, QColor(230, 241, 255))
-    palette.setColor(QPalette.Base, QColor(2, 12, 27))
-    palette.setColor(QPalette.AlternateBase, QColor(10, 25, 47))
-    palette.setColor(QPalette.ToolTipBase, QColor(2, 12, 27))
-    palette.setColor(QPalette.ToolTipText, QColor(230, 241, 255))
-    palette.setColor(QPalette.Text, QColor(230, 241, 255))
-    palette.setColor(QPalette.Button, QColor(17, 34, 64))
-    palette.setColor(QPalette.ButtonText, QColor(230, 241, 255))
-    palette.setColor(QPalette.BrightText, QColor(255, 107, 107))
-    palette.setColor(QPalette.Link, QColor(100, 255, 218))
-    palette.setColor(QPalette.Highlight, QColor(100, 255, 218))
-    palette.setColor(QPalette.HighlightedText, QColor(2, 12, 27))
+    palette.setColor(QPalette.Window, QColor(45, 45, 48))
+    palette.setColor(QPalette.WindowText, QColor(224, 224, 224))
+    palette.setColor(QPalette.Base, QColor(37, 37, 38))
+    palette.setColor(QPalette.AlternateBase, QColor(45, 45, 48))
+    palette.setColor(QPalette.ToolTipBase, QColor(0, 0, 0))
+    palette.setColor(QPalette.ToolTipText, QColor(224, 224, 224))
+    palette.setColor(QPalette.Text, QColor(224, 224, 224))
+    palette.setColor(QPalette.Button, QColor(63, 63, 70))
+    palette.setColor(QPalette.ButtonText, QColor(224, 224, 224))
+    palette.setColor(QPalette.BrightText, QColor(255, 0, 0))
+    palette.setColor(QPalette.Link, QColor(0, 122, 204))
+    palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
+    palette.setColor(QPalette.HighlightedText, QColor(0, 0, 0))
     app.setPalette(palette)
     
     window = MainWindow()

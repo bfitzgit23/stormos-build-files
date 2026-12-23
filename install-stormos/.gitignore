@@ -1,5 +1,0 @@
-out
-work
-airootfs/usr/local/bin/*.AppImage
-__pycache__/
-*.pyc
