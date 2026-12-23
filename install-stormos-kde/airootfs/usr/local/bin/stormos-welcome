@@ -142,11 +142,13 @@ class StormWelcome(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setObjectName("mainTabs")
         self.tabs.addTab(self.create_welcome_tab(), "🚀 Welcome")
-        self.tabs.addTab(self.create_system_tab(), "💻 System & Maintenance")
+        self.tabs.addTab(self.create_system_tab(), "💻 System")
+        self.tabs.addTab(self.create_maintenance_tab(), "🔧 Maintenance")
+        self.tabs.addTab(self.create_drivers_tab(), "🎮 Drivers")
         self.tabs.addTab(self.create_tweaks_tab(), "🐚 Shells & Plymouth")
         self.tabs.addTab(self.create_arch_university_tab(), "🎓 Arch University")
-        self.tabs.addTab(self.create_about_tab(), "💜 About Us & Help")
         self.tabs.addTab(self.create_settings_tab(), "⚙️ Settings")
+        self.tabs.addTab(self.create_help_tab(), "❓ Help")
         layout.addWidget(self.tabs)
 
         layout.addWidget(self.create_footer())
@@ -179,7 +181,7 @@ class StormWelcome(QMainWindow):
         self.status_label.setStyleSheet(f"color: {STORM_GRAY}; font-size: 12px;")
         flayout.addWidget(self.status_label)
         flayout.addStretch()
-        version = QLabel("v3.0 • Arch made easy")
+        version = QLabel("v2.0 • Arch made easy")
         version.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px;")
         flayout.addWidget(version)
         return footer
@@ -217,46 +219,6 @@ class StormWelcome(QMainWindow):
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
         return scroll
-
-    # ------------------------------------------------------------------
-    # Action helpers (status feedback + link tiles)
-    # ------------------------------------------------------------------
-    def set_status(self, text):
-        if hasattr(self, "status_label"):
-            self.status_label.setText(text)
-
-    def run_action(self, cmd, title="StormOS", hold=True):
-        shown = cmd if isinstance(cmd, str) else " ".join(cmd)
-        self.set_status(f"Running: {shown}")
-        ok = run_command(cmd, title, hold=hold)
-        if ok:
-            QTimer.singleShot(1500, lambda: self.set_status("Ready"))
-        else:
-            self.set_status("Failed to launch command")
-        return ok
-
-    def open_url(self, url):
-        self.set_status(f"Opening {url} …")
-        webbrowser.open(url)
-        QTimer.singleShot(1500, lambda: self.set_status("Ready"))
-
-    def create_link_tile(self, name, url, note=None):
-        """A link button with its destination URL shown underneath."""
-        tile = QWidget()
-        tile.setStyleSheet("background: transparent;")
-        v = QVBoxLayout(tile)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(2)
-        btn = QPushButton(f"{name}  →")
-        btn.setObjectName("linkButton")
-        btn.clicked.connect(lambda _, u=url: self.open_url(u))
-        v.addWidget(btn)
-        url_lbl = QLabel(url if note is None else f"{url}  ·  {note}")
-        url_lbl.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px; background: transparent; padding-left: 12px;")
-        url_lbl.setWordWrap(True)
-        v.addWidget(url_lbl)
-        return tile
-
     # ------------------------------------------------------------------
     # Welcome Tab
     # ------------------------------------------------------------------
@@ -324,11 +286,14 @@ class StormWelcome(QMainWindow):
             layout.addWidget(autocard)
             self.update_autostart_status()
 
-        # Quick links (tiles show their destination URL)
+        # Quick links
         links_card = self.create_glass_card("🔗 Quick Links")
         links_layout = QHBoxLayout()
         for name, url in [("Arch Wiki", "https://wiki.archlinux.org"), ("Arch Forums", "https://bbs.archlinux.org"), ("AUR", "https://aur.archlinux.org"), ("StormOS GitHub", "https://github.com/stormos")]:
-            links_layout.addWidget(self.create_link_tile(name, url))
+            btn = QPushButton(name)
+            btn.setObjectName("linkButton")
+            btn.clicked.connect(lambda checked, u=url: webbrowser.open(u))
+            links_layout.addWidget(btn)
         links_layout.addStretch()
         links_card.layout().addLayout(links_layout)
         layout.addWidget(links_card)
@@ -340,42 +305,81 @@ class StormWelcome(QMainWindow):
     # System Tab
     # ------------------------------------------------------------------
     def create_system_tab(self):
-        """System actions + package maintenance (merged in the v3 redesign)."""
         tab = QWidget()
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(20)
         card = self.create_glass_card("⚡ System Actions")
-        for text, cmd in [
+        actions = [
             ("🔁 Reboot", ["sudo", "reboot"]),
-            ("⏻ Shutdown", ["sudo", "shutdown", "-h", "now"]),
-        ]:
+            ("⏻ Shutdown", ["sudo", "shutdown", "-h", "now"])
+        ]
+        note = QLabel("System updates are handled by pamac.")
+        note.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px; margin-top: 12px;")
+        card.layout().addWidget(note)
+        for text, cmd in actions:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd, t=text: self.run_action(c, t))
+            btn.clicked.connect(lambda _, c=cmd, t=text: run_command(c, t))
             card.layout().addWidget(btn)
-        note = QLabel("System updates are handled by pamac. Commands open in your default terminal (konsole on KDE).")
+        note = QLabel("Note: commands open in your default terminal (konsole on KDE).")
         note.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px; margin-top: 12px;")
-        note.setWordWrap(True)
         card.layout().addWidget(note)
         layout.addWidget(card)
+        layout.addStretch()
+        return self._wrap_scroll(tab)
 
-        cache_card = self.create_glass_card("🧹 Package Cache & Mirrors")
-        for text, cmd, desc in [
-            ("Clear pacman cache (keep last 3)", ["sudo", "paccache", "-r"], "Frees space while keeping recent packages for downgrades."),
-            ("Clear ALL pacman cache", ["sudo", "pacman", "-Scc"], "Maximum space — old versions can no longer be downgraded to."),
-            ("Remove orphans", ["bash", "-c", "sudo pacman -Rns $(pacman -Qdtq) 2>/dev/null || echo 'No orphans'"], "Uninstalls packages nothing depends on anymore."),
-            ("Rank mirrors (reflector)", ["sudo", "reflector", "--latest", "20", "--protocol", "https", "--sort", "rate", "--save", "/etc/pacman.d/mirrorlist"], "Picks the 20 fastest up-to-date mirrors."),
-            ("Force pacman sync", ["sudo", "pacman", "-Syy"], "Refreshes package databases without upgrading."),
+    # ------------------------------------------------------------------
+    # Other tabs (shortened – they work the same)
+    # ------------------------------------------------------------------
+    def create_maintenance_tab(self):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setSpacing(20)
+        cache_card = self.create_glass_card("🧹 Package Cache")
+        for text, cmd in [
+            ("Clear pacman cache (keep last 3)", ["sudo", "paccache", "-r"]),
+            ("Clear ALL pacman cache", ["sudo", "pacman", "-Scc"]),
+            ("Remove orphans", ["bash", "-c", "sudo pacman -Rns $(pacman -Qdtq) 2>/dev/null || echo 'No orphans'"]),
+            ("Rank mirrors (reflector)", ["sudo", "reflector", "--latest", "20", "--protocol", "https", "--sort", "rate", "--save", "/etc/pacman.d/mirrorlist"]),
+            ("Force pacman sync", ["sudo", "pacman", "-Syy"])
         ]:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd: self.run_action(c))
+            btn.clicked.connect(lambda _, c=cmd: run_command(c))
             cache_card.layout().addWidget(btn)
-            d = QLabel(desc)
-            d.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px; padding-left: 4px;")
-            cache_card.layout().addWidget(d)
         layout.addWidget(cache_card)
+        layout.addStretch()
+        return self._wrap_scroll(tab)
+
+    def create_drivers_tab(self):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setSpacing(20)
+        nv_card = self.create_glass_card("🎮 NVIDIA")
+        for text, cmd in [
+            ("NVIDIA (proprietary)", ["sudo", "pacman", "-S", "--needed", "nvidia", "nvidia-utils", "nvidia-settings"]),
+            ("NVIDIA DKMS", ["sudo", "pacman", "-S", "--needed", "nvidia-dkms", "nvidia-utils", "nvidia-settings"])
+        ]:
+            btn = QPushButton(text)
+            btn.setObjectName("actionButton")
+            btn.clicked.connect(lambda _, c=cmd: run_command(c))
+            nv_card.layout().addWidget(btn)
+        layout.addWidget(nv_card)
+        amd_card = self.create_glass_card("🟠 AMD")
+        btn = QPushButton("AMDGPU (modern)")
+        btn.setObjectName("actionButton")
+        btn.clicked.connect(lambda: run_command(["sudo", "pacman", "-S", "--needed", "xf86-video-amdgpu", "mesa", "lib32-mesa"]))
+        amd_card.layout().addWidget(btn)
+        layout.addWidget(amd_card)
+        intel_card = self.create_glass_card("🔵 Intel")
+        btn = QPushButton("Intel (modesetting)")
+        btn.setObjectName("actionButton")
+        btn.clicked.connect(lambda: run_command(["sudo", "pacman", "-S", "--needed", "mesa", "lib32-mesa", "intel-media-driver"]))
+        intel_card.layout().addWidget(btn)
+        layout.addWidget(intel_card)
         layout.addStretch()
         return self._wrap_scroll(tab)
 
@@ -387,76 +391,23 @@ class StormWelcome(QMainWindow):
         shell_card = self.create_glass_card("🐚 Shell Setup")
         for text, cmd in [
             ("Install Zsh", ["sudo", "pacman", "-S", "--needed", "zsh"]),
-            ("Install Fish", ["sudo", "pacman", "-S", "--needed", "fish"]),
+            ("Install Fish", ["sudo", "pacman", "-S", "--needed", "fish"])
         ]:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd: self.run_action(c))
+            btn.clicked.connect(lambda _, c=cmd: run_command(c))
             shell_card.layout().addWidget(btn)
         layout.addWidget(shell_card)
         plymouth_card = self.create_glass_card("🎨 Boot & Plymouth")
         for text, cmd in [
             ("Install Plymouth", ["sudo", "pacman", "-S", "--needed", "plymouth"]),
-            ("Rebuild initramfs", ["sudo", "mkinitcpio", "-P"]),
+            ("Rebuild initramfs", ["sudo", "mkinitcpio", "-P"])
         ]:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd: self.run_action(c))
+            btn.clicked.connect(lambda _, c=cmd: run_command(c))
             plymouth_card.layout().addWidget(btn)
         layout.addWidget(plymouth_card)
-        layout.addStretch()
-        return self._wrap_scroll(tab)
-
-    def create_about_tab(self):
-        """About Us / Donations / Community + Help — ported from the StormOS
-        system app (sysconfig About tab), merged with the Help tab."""
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        layout.setContentsMargins(30, 30, 30, 30)
-        layout.setSpacing(20)
-
-        community_card = self.create_glass_card("💬 Community")
-        community_card.layout().addWidget(
-            self.create_link_tile("Join the StormOS Discord", "https://discord.gg/7Ze98XKJVm", "chat, support & roadmap"))
-        install_discord = QPushButton("⬇ Install Discord (via terminal)")
-        install_discord.setObjectName("actionButton")
-        install_discord.clicked.connect(lambda _, c=["sudo", "pacman", "-S", "--needed", "discord"]: self.run_action(c))
-        community_card.layout().addWidget(install_discord)
-        layout.addWidget(community_card)
-
-        links_card = self.create_glass_card("🌐 StormOS Online")
-        for name, url in [
-            ("Visit The StormOS Site", "https://techcafe757.wixsite.com/storm-os"),
-            ("Distrowatch", "https://distrowatch.com"),
-            ("StormOS GitHub", "https://github.com/stormos"),
-        ]:
-            links_card.layout().addWidget(self.create_link_tile(name, url))
-        readme_btn = QPushButton("📄 StormOS ReadMe (open local file)")
-        readme_btn.setObjectName("actionButton")
-        readme_btn.clicked.connect(lambda _, c=["bash", "/usr/local/bin/data/about"]: self.run_action(c, "StormOS ReadMe"))
-        links_card.layout().addWidget(readme_btn)
-        layout.addWidget(links_card)
-
-        support_card = self.create_glass_card("❤️ Support StormOS")
-        for name, url in [
-            ("PayPal — one-time support", "https://www.paypal.com/paypalme/fitzpatrick251"),
-            ("Patreon — monthly support", "https://patreon.com/benfitzpatrick"),
-        ]:
-            support_card.layout().addWidget(self.create_link_tile(name, url))
-        hint = QLabel("Every bit of support keeps StormOS shipping — thank you!")
-        hint.setStyleSheet(f"color: {STORM_GRAY}; font-size: 11px;")
-        support_card.layout().addWidget(hint)
-        layout.addWidget(support_card)
-
-        help_card = self.create_glass_card("📚 Help & Resources")
-        for name, url in [("Arch Wiki", "https://wiki.archlinux.org"), ("Arch Forums", "https://bbs.archlinux.org")]:
-            help_card.layout().addWidget(self.create_link_tile(name, url))
-        about_btn = QPushButton("ℹ️ About StormOS")
-        about_btn.setObjectName("glassButton")
-        about_btn.clicked.connect(lambda: QMessageBox.about(self, "About StormOS", "StormOS Welcome v3.0\n\nBuilt with PyQt5"))
-        help_card.layout().addWidget(about_btn)
-        layout.addWidget(help_card)
-
         layout.addStretch()
         return self._wrap_scroll(tab)
 
@@ -474,7 +425,7 @@ class StormWelcome(QMainWindow):
         for text, cmd in actions:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd, t=text: self.run_action(c, t))
+            btn.clicked.connect(lambda _, c=cmd, t=text: run_command(c, t))
             commands_card.layout().addWidget(btn)
         if not Path("/usr/local/bin/data/commands").is_file():
             hint = QLabel("(stormos-conf data scripts not present on this system)")
@@ -491,7 +442,10 @@ class StormWelcome(QMainWindow):
             ("AUR — 3rd Party / AUR Packages", "https://aur.archlinux.org/"),
         ]
         for name, url in links:
-            docs_card.layout().addWidget(self.create_link_tile(name, url))
+            btn = QPushButton(name)
+            btn.setObjectName("linkButton")
+            btn.clicked.connect(lambda checked, u=url: webbrowser.open(u))
+            docs_card.layout().addWidget(btn)
         layout.addWidget(docs_card)
 
         video_card = self.create_glass_card("🎬 Pacman Video Tutorials")
@@ -500,20 +454,11 @@ class StormWelcome(QMainWindow):
             ("Novice/Advanced video tutorial on Pacman", "https://www.youtube.com/watch?v=-dEuXTMzRKs"),
         ]
         for name, url in videos:
-            video_card.layout().addWidget(self.create_link_tile(name, url))
+            btn = QPushButton(name)
+            btn.setObjectName("linkButton")
+            btn.clicked.connect(lambda checked, u=url: webbrowser.open(u))
+            video_card.layout().addWidget(btn)
         layout.addWidget(video_card)
-
-        tips_card = self.create_glass_card("💡 Pacman Quick Tips")
-        tips = QLabel(
-            "sudo pacman -Syu        — sync & upgrade everything\n"
-            "sudo pacman -S [pkg]    — install a package\n"
-            "sudo pacman -Rns [pkg]  — remove a package and its orphans\n"
-            "pacman -Ss [term]       — search the repositories\n"
-            "yay -S [pkg]            — install from the AUR"
-        )
-        tips.setStyleSheet(f"color: {STORM_LIGHT}; font-size: 12px;")
-        tips_card.layout().addWidget(tips)
-        layout.addWidget(tips_card)
 
         layout.addStretch()
         return self._wrap_scroll(tab)
@@ -541,9 +486,28 @@ class StormWelcome(QMainWindow):
         ]:
             btn = QPushButton(text)
             btn.setObjectName("actionButton")
-            btn.clicked.connect(lambda _, c=cmd: self.run_action(c, hold=False))
+            btn.clicked.connect(lambda _, c=cmd: run_command(c, hold=False))
             tools_card.layout().addWidget(btn)
         layout.addWidget(tools_card)
+        layout.addStretch()
+        return self._wrap_scroll(tab)
+
+    def create_help_tab(self):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setSpacing(20)
+        help_card = self.create_glass_card("📚 Help & Resources")
+        for name, url in [("Arch Wiki", "https://wiki.archlinux.org"), ("Arch Forums", "https://bbs.archlinux.org")]:
+            btn = QPushButton(name)
+            btn.setObjectName("linkButton")
+            btn.clicked.connect(lambda checked, u=url: webbrowser.open(u))
+            help_card.layout().addWidget(btn)
+        about_btn = QPushButton("About StormOS")
+        about_btn.setObjectName("linkButton")
+        about_btn.clicked.connect(lambda: QMessageBox.about(self, "About StormOS", "StormOS Welcome v2.0\n\nBuilt with PyQt5"))
+        help_card.layout().addWidget(about_btn)
+        layout.addWidget(help_card)
         layout.addStretch()
         return self._wrap_scroll(tab)
 
@@ -561,7 +525,7 @@ class StormWelcome(QMainWindow):
             if value:
                 env_cmd.append(f"{var}={value}")
         env_cmd.append("calamares")
-        self.run_action(env_cmd, "Calamares Installer", hold=False)
+        run_command(env_cmd, "Calamares Installer", hold=False)
 
     def launch_abif(self):
         abif_path = "/usr/local/bin/stormos-abif"
@@ -569,7 +533,7 @@ class StormWelcome(QMainWindow):
             QMessageBox.warning(self, "Installer not found", "ABIF installer not installed.")
             return
         # ABIF needs root; the password prompt happens inside the terminal
-        self.run_action(["sudo", abif_path], "ABIF Installer", hold=True)
+        run_command(["sudo", abif_path], "ABIF Installer", hold=True)
 
     def enable_autostart(self):
         AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -649,7 +613,7 @@ Categories=System;
             QTabBar::tab {{
                 background: transparent;
                 color: {STORM_GRAY};
-                padding: 14px 22px;
+                padding: 12px 24px;
                 font-weight: 600;
                 font-size: 14px;
             }}
@@ -839,7 +803,7 @@ Categories=System;
             QTabBar::tab {{
                 background: transparent;
                 color: {subtle};
-                padding: 14px 22px;
+                padding: 12px 24px;
                 font-weight: 600;
                 font-size: 14px;
             }}

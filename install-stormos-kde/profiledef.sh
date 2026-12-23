@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
 
-iso_name="StormOS-KDE"
+iso_name="StormOS_KDE_"
 iso_label="StormOS_KDE_Release"
 iso_publisher="StormOS_Dev"
 iso_application="StormOS KDE Install Media"
@@ -36,6 +36,6 @@ file_permissions=(
   ["/usr/local/bin/stormos-abif"]="0:0:755"
   ["/usr/local/bin/sysconfig.py"]="0:0:755"
   ["/usr/local/bin/upgrade"]="0:0:755"
+  ["/usr/local/bin/stormos-toolkit-postinstall.sh"]="0:0:755"
   ["/usr/share/libalpm/scripts/stormos-branding-restore"]="0:0:755"
-  ["/usr/local/sbin/stormos-build-setup"]="0:0:755"
 )

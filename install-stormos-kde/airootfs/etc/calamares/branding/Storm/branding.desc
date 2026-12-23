@@ -42,18 +42,18 @@ slideshowAPI: 2
 # Style configuration - dark theme colors
 style:
     # Sidebar background - matches QWidget background
-    SidebarBackground:    "#0a192f"
-    SidebarText:          "#e6f1ff"
+    SidebarBackground:    "#252527"
+    SidebarText:          "#ffffff"
     
     # Selected item in sidebar
-    SidebarBackgroundCurrent: "#112240"
+    SidebarBackgroundCurrent: "#2d2d30"
     
     # Accent color for buttons and highlights
-    SidebarTextCurrent: "#64ffda"
+    SidebarTextCurrent: "#ffffff"
     
     # Navigation buttons
-    SidebarButtonBackground: "#112240"
-    SidebarButtonText: "#e6f1ff"
+    SidebarButtonBackground: "#38383b"
+    SidebarButtonText: "#ffffff"
 
 # Do not upload installer logs to an external service.
 uploadServer:

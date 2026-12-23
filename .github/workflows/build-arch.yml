@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'install-stormos/**'
-      - 'install-stormos-kde/**'
+      - 'install-stormos-xfce/**'
       - '.github/workflows/build-arch.yml'
   workflow_dispatch:
     inputs:
@@ -26,16 +25,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [ install-stormos, install-stormos-kde ]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # install-stormos is a complete archiso profile (profiledef.sh,
+      # install-stormos-xfce is a complete archiso profile (profiledef.sh,
       # packages.x86_64, pacman.conf, airootfs/ and the grub/syslinux/efiboot
       # configs), so it is built as-is. Do not stage a copy of archiso's releng
       # profile: that produced an overlay missing profiledef.sh and lost the
@@ -52,8 +47,8 @@ jobs:
             bash -ec '
               pacman -Sy --noconfirm archlinux-keyring
               pacman -Syu --noconfirm archiso grub syslinux
-              cd "${{ matrix.profile }}"
-              bash ./build.sh -v -w ./work -o ./out
+              cd install-stormos-xfce
+              ./build.sh -v -w ./work -o ./out
               ISO=$(ls -1 out/*.iso | head -1)
               VERSION=$(date -u +%Y%m%d)
               mv "$ISO" "out/StormOS-Arch-${VERSION}.iso"
@@ -64,10 +59,10 @@ jobs:
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.profile }}-iso
+          name: StormOS-Arch-ISO
           path: |
-            ${{ matrix.profile }}/out/*.iso
-            ${{ matrix.profile }}/out/SHA256SUMS
+            install-stormos-xfce/out/*.iso
+            install-stormos-xfce/out/SHA256SUMS
           retention-days: 30
           if-no-files-found: error
 
@@ -80,8 +75,8 @@ jobs:
           tag_name: arch-${{ github.run_number }}
           name: StormOS Arch ${{ github.run_number }}
           files: |
-            ${{ matrix.profile }}/out/*.iso
-            ${{ matrix.profile }}/out/SHA256SUMS
+            install-stormos-xfce/out/*.iso
+            install-stormos-xfce/out/SHA256SUMS
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
